@@ -26,9 +26,12 @@ auf Kubuntu unverändert; der MKO-Hintergrund steht unter *Hintergrundbild* zur 
 curl -fsSL https://kaschperle8324.github.io/MKO_OS/kubuntu.sh | sudo bash -s -- --alles          # alles ohne Rückfrage
 curl -fsSL https://kaschperle8324.github.io/MKO_OS/kubuntu.sh | sudo bash -s -- --nur-bausteine  # keine Zusatzprogramme
 curl -fsSL https://kaschperle8324.github.io/MKO_OS/kubuntu.sh | sudo bash -s -- --entfernen      # wieder entfernen
+curl -fsSL https://kaschperle8324.github.io/MKO_OS/kubuntu.sh | sudo bash -s -- --vscodium       # nur VSCodium nachinstallieren
+curl -fsSL https://kaschperle8324.github.io/MKO_OS/kubuntu.sh | sudo bash -s -- --chrome         # nur Chrome nachinstallieren
 ```
 
-Beim Entfernen bleiben Zusatzprogramme, `~/.config/mko-os` und die Einträge im Schlüsselbund erhalten.
+Gefragt wird nur nach Programmen, die noch nicht als Paket installiert sind (eine Snap- oder
+Flatpak-Fassung zählt nicht). Beim Entfernen bleiben Zusatzprogramme, `~/.config/mko-os` und die Einträge im Schlüsselbund erhalten.
 
 ## Voraussetzungen
 

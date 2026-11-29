@@ -9,6 +9,7 @@
 #                 OpenVPN, Docker, Firewall)
 #   --nur-bausteine   nur die MKO-Bausteine, keine Zusatzprogramme, keine Firewall-Änderung
 #   --entfernen   MKO-Bausteine und Paketquelle wieder entfernen (Zusatzprogramme bleiben)
+#   --vscodium, --chrome   nur dieses Zusatzprogramm (nach)installieren, ohne weitere Fragen
 #
 # Voraussetzung: Kubuntu 25.04 oder neuer (KDE Plasma 6), 64 Bit (amd64).
 # Es werden keine Zugangsdaten abgefragt – die Verbindungen richtet danach das Willkommensfenster ein.
@@ -24,11 +25,15 @@ SETUP_SOURCE=/etc/apt/sources.list.d/mko-os-einrichtung.sources
 export DEBIAN_FRONTEND=noninteractive
 
 MODE=fragen
+NUR_CODIUM=0
+NUR_CHROME=0
 for arg in "$@"; do
   case "$arg" in
     --alles) MODE=alles ;;
     --nur-bausteine) MODE=keine ;;
     --entfernen) MODE=entfernen ;;
+    --vscodium) MODE=keine; NUR_CODIUM=1 ;;
+    --chrome) MODE=keine; NUR_CHROME=1 ;;
     -h|--help) echo "Optionen: --alles | --nur-bausteine | --entfernen"; exit 0 ;;
     *) echo "Unbekannte Option: $arg" >&2; exit 2 ;;
   esac
@@ -102,10 +107,13 @@ info "${PRETTY_NAME:-Ubuntu $ver}, Plasma ${plasma:-–}, Benutzer: ${NUTZER:-(u
 
 # ---------------------------------------------------------------------------------------------- Fragen
 CHROME=0; CODIUM=0; BUERO=0; GIMP=0; FTP=0; REMOTE=0; VPN=0; DOCKER=0; FIREWALL=0
+[ "$NUR_CODIUM" = 1 ] && CODIUM=1
+[ "$NUR_CHROME" = 1 ] && CHROME=1
 if [ "$MODE" != keine ]; then
   blau "Zusatzprogramme (wie auf der MKO-OS-ISO)"
-  command -v google-chrome-stable >/dev/null || { frage "Google Chrome (für die Bitwarden-Erweiterung von mko-vault)?" && CHROME=1; } || true
-  command -v codium >/dev/null || { frage "VSCodium?" && CODIUM=1; } || true
+  # nach installierten Debian-Paketen fragen (ein Snap/Flatpak gleichen Namens zählt nicht)
+  dpkg -s google-chrome-stable >/dev/null 2>&1 || { frage "Google Chrome (für die Bitwarden-Erweiterung von mko-vault)?" && CHROME=1; } || true
+  dpkg -s codium >/dev/null 2>&1 || { frage "VSCodium?" && CODIUM=1; } || true
   dpkg -s libreoffice-writer >/dev/null 2>&1 || { frage "LibreOffice?" && BUERO=1; } || true
   command -v gimp >/dev/null || { frage "GIMP?" && GIMP=1; } || true
   command -v filezilla >/dev/null || { frage "FileZilla (FTP/SFTP)?" && FTP=1; } || true
@@ -148,8 +156,9 @@ if [ "$CHROME" = 1 ]; then
 fi
 if [ "$CODIUM" = 1 ]; then
   curl -fsSL https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg | gpg --batch --yes --dearmor -o /etc/apt/keyrings/vscodium.gpg
-  echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/vscodium.gpg] https://download.vscodium.com/debs vscodium main" \
-    >/etc/apt/sources.list.d/vscodium.list
+  rm -f /etc/apt/sources.list.d/vscodium.list
+  printf 'Types: deb\nURIs: https://download.vscodium.com/debs\nSuites: vscodium\nComponents: main\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/vscodium.gpg\n' \
+    >/etc/apt/sources.list.d/vscodium.sources
 fi
 apt-get update -qq
 
