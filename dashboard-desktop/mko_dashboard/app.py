@@ -143,8 +143,10 @@ class Controller:
         self.view = Dashboard(layout)
         self.view.setWindowIcon(QIcon.fromTheme("utilities-system-monitor"))
         self.client = HAClient(self.settings.url, C.get_token(self.settings), self.view.entity_ids(),
-                               self.settings.verify_tls)
-        self.client.changed.connect(lambda: self.view.set_states(self.client.states))
+                               self.settings.verify_tls, history_ids=self.view.history_ids(),
+                               history_hours=self.view.history_hours(), want_devices=self.view.wants_devices())
+        self.client.changed.connect(lambda: self.view.set_states(self.client.states, self.client.attrs))
+        self.client.devices_ready.connect(self.view.set_devices)
         self.client.history_ready.connect(self.view.set_history)
         self.client.connection.connect(lambda ok, text: self.view.set_message(text))
         if msg:

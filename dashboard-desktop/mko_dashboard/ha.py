@@ -16,16 +16,29 @@ from PySide6.QtWebSockets import QWebSocket
 POOL = ThreadPoolExecutor(max_workers=2)
 
 
+def power_entity(energy_entity: str) -> str:
+    """Passende Leistungs-Entität zu einem Energiezähler (…_energy -> …_power), sonst leer."""
+    if energy_entity.startswith("sensor.") and energy_entity.endswith("_energy"):
+        return energy_entity.removesuffix("_energy") + "_power"
+    return ""
+
+
 class HAClient(QObject):
     changed = Signal()                 # Werte haben sich geändert
     connection = Signal(bool, str)     # verbunden?, Meldung
     history_ready = Signal(object)     # {entity_id: [(datetime, state), …]}
+    devices_ready = Signal(object)     # [(Name oder "", Leistungs-Entität), …] aus dem Energie-Dashboard
 
-    def __init__(self, url: str, token: str, entity_ids: set[str], verify_tls: bool = True):
+    def __init__(self, url: str, token: str, entity_ids: set[str], verify_tls: bool = True,
+                 history_ids: set[str] | None = None, history_hours: int = 12, want_devices: bool = False):
         super().__init__()
         self.base = url.rstrip("/")
         self.token = token
         self.entity_ids = sorted(entity_ids)
+        self.history_ids = sorted(entity_ids if history_ids is None else history_ids)
+        self.history_hours = history_hours
+        self.want_devices = want_devices
+        self._prefs_id = None
         self.verify = verify_tls
         self.states: dict[str, str] = {}
         self.attrs: dict[str, dict] = {}
@@ -89,6 +102,8 @@ class HAClient(QObject):
             self._backoff = 2
             self.ping.start()
             self._send({"type": "subscribe_entities", "entity_ids": self.entity_ids})
+            if self.want_devices:
+                self._prefs_id = self._send({"type": "energy/get_prefs"})
             self.connection.emit(True, "")
             self.load_history()
         elif kind == "auth_invalid":
@@ -98,8 +113,22 @@ class HAClient(QObject):
             self.ws.disconnected.connect(self._on_disconnected)
         elif kind == "event":
             self._apply(msg.get("event") or {})
+        elif kind == "result" and msg.get("id") == self._prefs_id:
+            if msg.get("success"):   # ohne Energie-Dashboard bleibt die Verbraucherliste leer
+                self._subscribe_devices(msg.get("result") or {})
         elif kind == "result" and not msg.get("success", True):
             self.connection.emit(True, f"Home Assistant: {(msg.get('error') or {}).get('message', 'Fehler')}")
+
+    def _subscribe_devices(self, prefs: dict):
+        devices = []
+        for dev in prefs.get("device_consumption") or []:
+            eid = dev.get("stat_rate") or power_entity(dev.get("stat_consumption", ""))
+            if eid:
+                devices.append((dev.get("name") or "", eid))
+        self.devices_ready.emit(devices)
+        ids = sorted({eid for _, eid in devices} - set(self.entity_ids))
+        if ids:
+            self._send({"type": "subscribe_entities", "entity_ids": ids})
 
     def _apply(self, ev: dict):
         for eid, st in (ev.get("a") or {}).items():
@@ -118,12 +147,12 @@ class HAClient(QObject):
         self.changed.emit()
 
     # -------------------------------------------------------------- Verlauf
-    def load_history(self, hours: int = 12):
-        if not self.entity_ids:
+    def load_history(self):
+        if not self.history_ids:
             return
-        start = datetime.now(timezone.utc) - timedelta(hours=hours)
+        start = datetime.now(timezone.utc) - timedelta(hours=self.history_hours)
         url = (f"{self.base}/api/history/period/{urllib.parse.quote(start.isoformat())}?"
-               + urllib.parse.urlencode({"filter_entity_id": ",".join(self.entity_ids)})
+               + urllib.parse.urlencode({"filter_entity_id": ",".join(self.history_ids)})
                + "&minimal_response&no_attributes")
         token, verify = self.token, self.verify
 

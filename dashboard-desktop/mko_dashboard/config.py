@@ -14,6 +14,8 @@ from . import APP_ID
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "mko-os"
 CONFIG_FILE = CONFIG_DIR / "dashboard.toml"
 LAYOUT_FILE = CONFIG_DIR / "dashboard-layout.toml"
+LAYOUT_BACKUP = CONFIG_DIR / "dashboard-layout.alt.toml"
+LAYOUT_VERSION = 2
 STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / APP_ID / "state.json"
 TOKEN_FILE = CONFIG_DIR / "dashboard.token"
 DEFAULT_LAYOUT = Path(__file__).with_name("default_layout.toml")
@@ -57,6 +59,7 @@ def save(s: Settings) -> None:
 
 
 def layout_path() -> Path:
+    """Eigene Layout-Datei zum Bearbeiten; wird erst hier aus der Vorgabe angelegt."""
     if not LAYOUT_FILE.exists():
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy(DEFAULT_LAYOUT, LAYOUT_FILE)
@@ -64,7 +67,18 @@ def layout_path() -> Path:
 
 
 def load_layout() -> dict:
-    with layout_path().open("rb") as fh:
+    """Eigenes Layout, sonst die mitgelieferte Vorgabe (so kommen neue Vorgaben mit Updates an).
+
+    Bis 0.1.0 wurde die Vorgabe schon beim ersten Start kopiert. Solche Dateien ohne passende
+    Version werden einmalig als dashboard-layout.alt.toml beiseitegelegt.
+    """
+    if LAYOUT_FILE.exists():
+        with LAYOUT_FILE.open("rb") as fh:
+            layout = tomllib.load(fh)
+        if layout.get("version", 1) >= LAYOUT_VERSION:
+            return layout
+        LAYOUT_FILE.replace(LAYOUT_BACKUP)
+    with DEFAULT_LAYOUT.open("rb") as fh:
         return tomllib.load(fh)
 
 
