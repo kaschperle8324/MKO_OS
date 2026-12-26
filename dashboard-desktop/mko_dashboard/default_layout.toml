@@ -11,93 +11,215 @@
 #             text           Zustand unverändert
 # Fehlende oder nicht verfügbare Entitäten erscheinen als „–“.
 #
-# Kacheln:  title, badge (kleines Etikett rechts oben), value, unit (optional, wenn der Filter keine Einheit liefert), sub, spark (Ausdruck für
-#           den Verlauf), spark_hours, gauge (0–100), alert (Bedingung -> rot), color, span (Spalten)
+# Jeder Bereich [[section]] hat columns (Spalten) und height (Höhe je Zeile, im Verhältnis zu den anderen Bereichen),
+# auf Wunsch auch title. Er enthält eine oder mehrere dieser Arten:
+#   [[section.tile]]   kleine Kachel: title, value, badge, sub, spark (Verlauf), spark_hours, gauge (0–100),
+#                      alert (Bedingung -> rot), color, span (Spalten)
+#   [[section.chart]]  Diagramm: title, hours, format (Filter für Achse und Legende), unit, span,
+#                      lines = [ { name, expr, color }, … ]
+#   [[section.panel]]  Werteliste: title, color, span, rows = [ ["Name", "Wert", "Bedingung für Rot (optional)"], … ]
+#                      oder source = "devices": Verbraucher aus dem Energie-Dashboard, größter zuerst (limit = Anzahl)
 #
 # Hinweis: sensor.stromleser_e320_power_in_ha meldet „kW“, liefert aber Watt – deshalb ohne Umrechnung als Watt.
+
+version = 2
 
 [header]
 temperature = "{sensor.heizung_outdoor_temperature|num:1} °C"
 chips = [
-  "{sensor.heizung_energy_manager_state|map:HEATING=Heizbetrieb,STANDBY=Bereitschaft,DOMESTIC_HOT_WATER=Warmwasser,IDLE=Bereitschaft,COOLING=Kühlen}",
+  "{sensor.wp_status_klartext|text}",
   "Netz: {sensor.on_grid_mode|map:Importing=Bezug,Exporting=Einspeisung,Idle=Ruhe}",
+  { text = "Wechselrichter: Störung {sensor.error_codes|num}", alert = "sensor.error_codes != 0", only_alert = true },
+  { text = "Batterie: Störung", alert = "sensor.battery_error_l + sensor.battery_error_h != 0", only_alert = true },
 ]
 
+# ---------------------------------------------------------------- Auf einen Blick
 [[section]]
-title = "Energie"
-columns = 4
+columns = 6
+height = 104
 
 [[section.tile]]
 title = "PV-Erzeugung"
 value = "{sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung|power}"
-sub = "Dach {sensor.pv_power|power} · Terrasse {sensor.pv_anlage_terrasse_gesamtleistung|power}\nHeute {sensor.pv_anlagen_tages_gesamt_produktion|num:1} kWh"
+sub = "Heute {sensor.pv_anlagen_tages_gesamt_produktion|num:1} kWh"
 spark = "sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung"
-color = "#f6c344"
+color = "#d28e05"
 
 [[section.tile]]
 title = "Hausverbrauch"
 value = "{sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung + sensor.battery_power + sensor.stromleser_e320_power_in_ha|power}"
-sub = "davon Wärmepumpe {sensor.ebusd_hmu_currentconsumedpower * 1000|power}"
+sub = "Heute {sensor.real_verbrauch_tag_mko|num:1} kWh"
 spark = "sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung + sensor.battery_power + sensor.stromleser_e320_power_in_ha"
-color = "#5aa9e6"
-
-[[section.tile]]
-title = "Batterie"
-value = "{sensor.battery_state_of_charge|num} %"
-badge = "{sensor.battery_power|sign:entlädt:lädt}"
-gauge = "sensor.battery_state_of_charge"
-sub = "{sensor.battery_power|abspower}\nHeute ↑ {sensor.today_battery_charge|num:1} · ↓ {sensor.today_battery_discharge|num:1} kWh"
-color = "#3ec27f"
+color = "#338ced"
 
 [[section.tile]]
 title = "Netz"
 value = "{sensor.stromleser_e320_power_in_ha|abspower}"
 badge = "{sensor.stromleser_e320_power_in_ha|sign:Bezug:Einspeisung}"
-sub = "Zähler ↓ {sensor.stromleser_e320_total_in_ha|num} · ↑ {sensor.stromleser_e320_total_out_ha|num} kWh"
+sub = "Heute {sensor.netzbezug_heute|num:1} kWh Bezug"
 spark = "sensor.stromleser_e320_power_in_ha"
-color = "#b48cf2"
+color = "#e24d8b"
 
-[[section]]
-title = "Heizung"
-columns = 3
+[[section.tile]]
+title = "Batterie"
+value = "{sensor.battery_state_of_charge|num} %"
+badge = "{sensor.battery_power|sign:entlädt:lädt}"
+sub = "Leistung {sensor.battery_power|abspower}"
+gauge = "sensor.battery_state_of_charge"
+color = "#0aac23"
 
 [[section.tile]]
 title = "Wärmepumpe"
-value = "{sensor.ebusd_hmu_currentconsumedpower * 1000|power}"
+value = "{sensor.heizungsmessung_total_active_power|power}"
 sub = "Wärme {sensor.ebusd_hmu_currentyieldpower * 1000|power} · COP {sensor.wp_cop_aktuell|num:1}"
-spark = "sensor.ebusd_hmu_currentconsumedpower * 1000"
-color = "#ff8c5a"
+spark = "sensor.heizungsmessung_total_active_power"
+color = "#e76624"
 
 [[section.tile]]
-title = "Vorlauf"
-value = "{sensor.heizung_circuit_0_current_flow_temperature|num:1} °C"
-sub = "Soll {sensor.heizung_heizung_circuit_0_flow_temperature_setpoint|num:1} °C"
-spark = "sensor.heizung_circuit_0_current_flow_temperature"
-color = "#ff6b6b"
+title = "Strompreis"
+value = "{sensor.strompreis_octopus_statistik * 100|num:1} ct/kWh"
+sub = "Kosten heute {sensor.stromkosten_netzbezug_heute|num:2} €"
+spark = "sensor.strompreis_octopus_statistik * 100"
+color = "#9887ef"
 
-[[section.tile]]
-title = "Wohnraum"
-value = "{sensor.heizung_zone_1_circuit_0_current_temperature|num:1} °C"
-sub = "Soll {sensor.heizung_zone_1_circuit_0_desired_heating_temperature|num:1} °C · Feuchte {sensor.heizung_zone_1_circuit_0_humidity|num} %"
-spark = "sensor.heizung_zone_1_circuit_0_current_temperature"
-color = "#ffd166"
+# ---------------------------------------------------------------- Verläufe
+[[section]]
+columns = 2
+height = 152
 
-[[section.tile]]
-title = "Warmwasser"
-value = "{sensor.heizung_domestic_hot_water_0_tank_temperature|num:1} °C"
-sub = "Soll {sensor.heizung_domestic_hot_water_0_setpoint|num:1} °C"
-spark = "sensor.heizung_domestic_hot_water_0_tank_temperature"
-color = "#4ecdc4"
+[[section.chart]]
+title = "Leistung"
+hours = 24
+format = "power"
+lines = [
+  { name = "PV", expr = "sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung", color = "#d28e05" },
+  { name = "Haus", expr = "sensor.pv_power + sensor.pv_anlage_terrasse_gesamtleistung + sensor.battery_power + sensor.stromleser_e320_power_in_ha", color = "#338ced" },
+  { name = "Netz", expr = "sensor.stromleser_e320_power_in_ha", color = "#e24d8b" },
+]
 
-[[section.tile]]
-title = "Heizung heute"
-value = "{sensor.heizung_tag|num:1} kWh"
-sub = "Strom für die Heizung\nWärmeertrag {sensor.ebusd_hmu_yieldhcday|num:1} kWh"
-color = "#ff8c5a"
+[[section.chart]]
+title = "Temperaturen"
+hours = 24
+format = "num:0"
+unit = "°C"
+lines = [
+  { name = "Vorlauf", expr = "sensor.heizung_circuit_0_current_flow_temperature", color = "#e76624" },
+  { name = "Warmwasser", expr = "sensor.heizung_domestic_hot_water_0_tank_temperature", color = "#00a888" },
+  { name = "Außen", expr = "sensor.heizung_outdoor_temperature", color = "#338ced" },
+]
 
-[[section.tile]]
-title = "Anlagendruck"
-value = "{sensor.heizung_system_water_pressure|num:1} bar"
-sub = "Warnung unter 1,2 bar"
-alert = "sensor.heizung_system_water_pressure < 1.2"
-color = "#8fa3b8"
+# ---------------------------------------------------------------- Alle Werte
+[[section]]
+columns = 4
+height = 216
+
+[[section.panel]]
+title = "PV-Anlage"
+color = "#d28e05"
+rows = [
+  ["Dach", "{sensor.pv_power|power}"],
+  ["String 1", "{sensor.pv1_power|power} · {sensor.pv1_voltage|num} V"],
+  ["String 2", "{sensor.pv2_power|power} · {sensor.pv2_voltage|num} V"],
+  ["Terrasse", "{sensor.pv_anlage_terrasse_gesamtleistung|power}"],
+  ["Prognose heute", "{sensor.energy_production_today + sensor.energy_production_today_2 + sensor.energy_production_today_3|num:1} kWh"],
+  ["Prognose morgen", "{sensor.energy_production_tomorrow + sensor.energy_production_tomorrow_2 + sensor.energy_production_tomorrow_3|num:1} kWh"],
+  ["Dach gesamt", "{sensor.total_pv_generation|num} kWh"],
+  ["Terrasse gesamt", "{sensor.pv_anlage_terrasse_gesamterzeugung_uber_lebensdauer|num} kWh"],
+  ["Wechselrichter", "{sensor.inverter_temperature_radiator|num:1} °C"],
+]
+
+[[section.panel]]
+title = "Batterie"
+color = "#0aac23"
+rows = [
+  ["Geladen heute", "{sensor.today_battery_charge|num:1} kWh"],
+  ["Entladen heute", "{sensor.today_battery_discharge|num:1} kWh"],
+  ["Netzladung geplant", "{sensor.akku_netzladung_zeitfenster|text}"],
+  ["Spannung / Strom", "{sensor.battery_voltage|num} V · {sensor.battery_current|num:1} A"],
+  ["Temperatur", "{sensor.battery_temperature|num:1} °C"],
+  ["Zellen min / max", "{sensor.battery_min_cell_voltage|num:2} / {sensor.battery_max_cell_voltage|num:2} V"],
+  ["Gesundheit (SoH)", "{sensor.battery_state_of_health|num} %"],
+  ["Geladen gesamt", "{sensor.total_battery_charge|num} kWh"],
+  ["Entladen gesamt", "{sensor.total_battery_discharge|num} kWh"],
+]
+
+[[section.panel]]
+title = "Netz und Kosten"
+color = "#e24d8b"
+rows = [
+  ["Einspeisung heute", "{sensor.einspeiung_tag|num:1} kWh"],
+  ["Bezug gestern", "{sensor.netzbezug_gestern|num:1} kWh"],
+  ["Bezug Monat", "{sensor.stromverbrauch_aktuell_monthly|num} kWh"],
+  ["Einspeisung Monat", "{sensor.einspeiung_monat|num:1} kWh"],
+  ["Bezug Jahr", "{sensor.stromverbrauch_aktuell_yearly|num} kWh"],
+  ["Einspeisung Jahr", "{sensor.einspeiung_jahr|num} kWh"],
+  ["Kosten gestern", "{sensor.stromkosten_netzbezug_gestern|num:2} €"],
+  ["Kosten Monat", "{sensor.stromkosten_netzbezug_monat|num:2} €"],
+  ["Preis Ø heute", "{sensor.strompreis_o_heute|num:1} ct"],
+]
+
+[[section.panel]]
+title = "Haushalt"
+color = "#338ced"
+rows = [
+  ["Autarkie heute", "{sensor.autarkie_tag_mko|num} %"],
+  ["Ø letzte 24 h", "{sensor.pv_anlage_goodwe_pv_anlage_hausverbrauch_mittel_24h|power}"],
+  ["Phase L1", "{sensor.load_l1|power} · {sensor.on_grid_l1_voltage|num} V"],
+  ["Phase L2", "{sensor.load_l2|power} · {sensor.on_grid_l2_voltage|num} V"],
+  ["Phase L3", "{sensor.load_l3|power} · {sensor.on_grid_l3_voltage|num} V"],
+  ["Notstrom-Ausgang", "{sensor.back_up_load|power}"],
+  ["Netzfrequenz", "{sensor.meter_frequency|num:2} Hz"],
+  ["Monat (Wechselrichter)", "{sensor.haus_verbrauch_gesa_monat|num} kWh"],
+  ["Jahr (Wechselrichter)", "{sensor.haus_verbrauch_gesa_jahr|num} kWh"],
+]
+
+[[section.panel]]
+title = "Wärmepumpe"
+color = "#e76624"
+rows = [
+  ["Verdichterleistung", "{sensor.vaillant_warmepumpe_kompressor_modulation|num} %"],
+  ["Starts heute", "{sensor.heizung_taktung_tag|num}"],
+  ["Heizstab heute", "{sensor.heizstab_taktung_tag|num} Starts"],
+  ["Luft am Eintritt", "{sensor.ebusd_hmu_rundataairinlettemp|num:1} °C"],
+  ["Heißgas", "{sensor.ebusd_hmu_rundatacompressoroutlettemp|num:1} °C"],
+  ["Heizungspumpe", "{sensor.ebusd_hmu_rundatabuildingcpumppower|num} %"],
+  ["Verdichter gesamt", "{sensor.ebusd_hmu_runstatscompressorhours|num} h"],
+  ["Starts gesamt", "{sensor.ebusd_hmu_runstatscompressorstarts|num}"],
+  ["Laufzeit je Start", "{sensor.ebusd_hmu_runstatscompressorhours / sensor.ebusd_hmu_runstatscompressorstarts|num:1} h"],
+]
+
+[[section.panel]]
+title = "Heizkreis und Warmwasser"
+color = "#00a888"
+rows = [
+  ["Wohnraum ist / soll", "{sensor.heizung_zone_1_circuit_0_current_temperature|num:1} / {sensor.heizung_zone_1_circuit_0_desired_heating_temperature|num:1} °C"],
+  ["Luftfeuchte", "{sensor.heizung_zone_1_circuit_0_humidity|num} %"],
+  ["Vorlauf ist / soll", "{sensor.heizung_circuit_0_current_flow_temperature|num:1} / {sensor.heizung_heizung_circuit_0_flow_temperature_setpoint|num:1} °C"],
+  ["Rücklauf", "{sensor.heating_ebusd_vwzio_rundatareturntemp|num:1} °C"],
+  ["Spreizung", "{sensor.heating_ebusd_vwzio_rundataflowtemp - sensor.heating_ebusd_vwzio_rundatareturntemp|num:1} K"],
+  ["Speicher ist / soll", "{sensor.heizung_domestic_hot_water_0_tank_temperature|num:1} / {sensor.heizung_domestic_hot_water_0_setpoint|num:1} °C"],
+  ["Heizkurve", "{sensor.heizung_circuit_0_heating_curve|num:2}"],
+  ["Außen Ø", "{sensor.ebusd_ctlv3_outsidetempavg|num:1} °C"],
+  ["Anlagendruck", "{sensor.heizung_system_water_pressure|num:1} bar", "sensor.heizung_system_water_pressure < 1.2"],
+]
+
+[[section.panel]]
+title = "Heizenergie"
+color = "#e76624"
+rows = [
+  ["Strom heute", "{sensor.heizung_tag|num:1} kWh"],
+  ["Wärme heute", "{sensor.ebusd_hmu_yieldhcday + sensor.ebusd_hmu_yieldhwcday|num:1} kWh"],
+  ["davon Warmwasser", "{sensor.ebusd_hmu_yieldhwcday|num:1} kWh"],
+  ["Arbeitszahl heute", "{(sensor.ebusd_hmu_yieldhcday + sensor.ebusd_hmu_yieldhwcday) / sensor.heizung_tag|num:1}"],
+  ["Strom Monat", "{sensor.heizung_monat|num} kWh"],
+  ["Wärme Monat", "{sensor.ebusd_hmu_yieldhcmonth + sensor.ebusd_hmu_yieldhwcmonth|num} kWh"],
+  ["Arbeitszahl Monat", "{(sensor.ebusd_hmu_yieldhcmonth + sensor.ebusd_hmu_yieldhwcmonth) / sensor.heizung_monat|num:1}"],
+  ["Strom Jahr", "{sensor.heizung_jahr|num} kWh"],
+  ["Wärme gesamt", "{sensor.ebusd_hmu_yieldhc + sensor.ebusd_hmu_yieldhwc|num} kWh"],
+]
+
+[[section.panel]]
+title = "Größte Verbraucher"
+color = "#338ced"
+source = "devices"
+limit = 9

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import operator
 import re
+from functools import lru_cache
 
 PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -17,6 +18,11 @@ class Missing(Exception):
     """Eine Entität fehlt oder ist nicht verfügbar."""
 
 
+@lru_cache(maxsize=1024)
+def _parse(expr: str) -> ast.expr:
+    return ast.parse(expr.strip(), mode="eval").body
+
+
 def _entity(node) -> str | None:
     if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
         return f"{node.value.id}.{node.attr}"
@@ -25,7 +31,7 @@ def _entity(node) -> str | None:
 
 def entities_in(expr: str) -> set[str]:
     try:
-        tree = ast.parse(expr.strip(), mode="eval")
+        tree = _parse(expr)
     except SyntaxError:
         return set()
     return {e for n in ast.walk(tree) if (e := _entity(n))}
@@ -40,7 +46,7 @@ def entities_in_template(text: str) -> set[str]:
 
 def evaluate(expr: str, states: dict[str, str]):
     """Rechnet einen Ausdruck aus. Einzelne Entität ohne Rechnung darf Text sein."""
-    tree = ast.parse(expr.strip(), mode="eval").body
+    tree = _parse(expr)
 
     def value(eid):
         raw = states.get(eid)

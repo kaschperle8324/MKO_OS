@@ -54,6 +54,60 @@ ENTITIES = {
     "sensor.on_grid_mode": ("Importing", None, "Netzmodus", "enum", None, ["Importing", "Exporting", "Idle"], 0),
 }
 
+# Weitere Werte der Vorgabe-Anzeige: entity_id -> (Startwert, Einheit, Nachkommastellen)
+MORE = {
+    "wp_status_klartext": ("Heizen läuft", None, 0), "akku_netzladung_zeitfenster": ("13:00–15:00", None, 0),
+    "error_codes": (0, None, 0), "battery_error_l": (0, None, 0), "battery_error_h": (0, None, 0),
+    "heizungsmessung_total_active_power": (1450, "W", 0), "real_verbrauch_tag_mko": (21.4, "kWh", 1),
+    "netzbezug_heute": (16.3, "kWh", 1), "netzbezug_gestern": (40.1, "kWh", 1), "einspeiung_tag": (0.2, "kWh", 1),
+    "einspeiung_monat": (4.3, "kWh", 1), "einspeiung_jahr": (5950, "kWh", 0),
+    "stromverbrauch_aktuell_monthly": (1240, "kWh", 0), "stromverbrauch_aktuell_yearly": (7630, "kWh", 0),
+    "strompreis_octopus_statistik": (0.3071, "€/kWh", 4), "strompreis_o_heute": (23.8, "ct/kWh", 1),
+    "stromkosten_netzbezug_heute": (3.88, "EUR", 2), "stromkosten_netzbezug_gestern": (10.4, "EUR", 2),
+    "stromkosten_netzbezug_monat": (470.3, "EUR", 2), "autarkie_tag_mko": (24, "%", 0),
+    "pv1_power": (560, "W", 0), "pv1_voltage": (385, "V", 0), "pv2_power": (428, "W", 0), "pv2_voltage": (348, "V", 0),
+    "energy_production_today": (0.3, "kWh", 1), "energy_production_today_2": (1.8, "kWh", 1),
+    "energy_production_today_3": (1.5, "kWh", 1), "energy_production_tomorrow": (0.3, "kWh", 1),
+    "energy_production_tomorrow_2": (2.0, "kWh", 1), "energy_production_tomorrow_3": (1.6, "kWh", 1),
+    "total_pv_generation": (15500, "kWh", 0), "pv_anlage_terrasse_gesamterzeugung_uber_lebensdauer": (673, "kWh", 0),
+    "inverter_temperature_radiator": (35.9, "°C", 1), "battery_voltage": (415, "V", 0), "battery_current": (3.5, "A", 1),
+    "battery_temperature": (22.8, "°C", 1), "battery_min_cell_voltage": (3.22, "V", 2),
+    "battery_max_cell_voltage": (3.25, "V", 2), "battery_state_of_health": (98, "%", 0),
+    "total_battery_charge": (3400, "kWh", 0), "total_battery_discharge": (3230, "kWh", 0),
+    "pv_anlage_goodwe_pv_anlage_hausverbrauch_mittel_24h": (1556, "W", 0), "load_l1": (557, "W", 0),
+    "load_l2": (693, "W", 0), "load_l3": (607, "W", 0), "on_grid_l1_voltage": (235, "V", 0),
+    "on_grid_l2_voltage": (233, "V", 0), "on_grid_l3_voltage": (231, "V", 0), "back_up_load": (73, "W", 0),
+    "meter_frequency": (50.0, "Hz", 2), "haus_verbrauch_gesa_monat": (1280, "kWh", 0),
+    "haus_verbrauch_gesa_jahr": (11690, "kWh", 0), "vaillant_warmepumpe_kompressor_modulation": (36, "%", 0),
+    "heizung_taktung_tag": (8, None, 0), "heizstab_taktung_tag": (0, None, 0),
+    "ebusd_hmu_rundataairinlettemp": (8.7, "°C", 1), "ebusd_hmu_rundatacompressoroutlettemp": (50.3, "°C", 1),
+    "ebusd_hmu_rundatabuildingcpumppower": (62, "%", 0), "ebusd_hmu_runstatscompressorhours": (5211, "h", 0),
+    "ebusd_hmu_runstatscompressorstarts": (3115, None, 0), "heating_ebusd_vwzio_rundataflowtemp": (35.3, "°C", 1),
+    "heating_ebusd_vwzio_rundatareturntemp": (31.0, "°C", 1), "heizung_circuit_0_heating_curve": (0.65, None, 2),
+    "ebusd_ctlv3_outsidetempavg": (11.1, "°C", 1), "ebusd_hmu_yieldhwcday": (4.0, "kWh", 1),
+    "ebusd_hmu_yieldhcmonth": (2129, "kWh", 0), "ebusd_hmu_yieldhwcmonth": (96, "kWh", 0),
+    "ebusd_hmu_yieldhc": (22578, "kWh", 0), "ebusd_hmu_yieldhwc": (1766, "kWh", 0),
+    "heizung_monat": (823, "kWh", 0), "heizung_jahr": (6530, "kWh", 0),
+    # Geräte aus dem Energie-Dashboard
+    "kuehlschrank_power": (66, "W", 0), "gefriertruhe_power": (21, "W", 0), "netzwerk_power": (0.0244, "kW", 4),
+    "waschmaschine_power": (0, "W", 0), "steckdose_buero_mit_langem_namen_power": (34.5, "W", 1),
+}
+for _name, (_v, _unit, _dec) in MORE.items():
+    _step = 0 if isinstance(_v, str) else abs(_v) * 0.02
+    ENTITIES[f"sensor.{_name}"] = (_v, _unit, _name.removesuffix("_power").replace("_", " ").title() + " Leistung", None,
+                                   M, [_v] if isinstance(_v, str) else (0, abs(_v) * 2, _step), _dec)
+
+ENERGY_PREFS = {"energy_sources": [], "device_consumption": [
+    {"stat_consumption": "sensor.kuehlschrank_energy", "name": "Kühlschrank"},
+    {"stat_consumption": "sensor.gefriertruhe_energy", "name": "Gefriertruhe"},
+    {"stat_consumption": "sensor.netzwerk_energy", "name": "Netzwerk"},
+    {"stat_consumption": "sensor.waschmaschine_energy", "name": "Waschmaschine"},
+    {"stat_consumption": "sensor.steckdose_buero_mit_langem_namen_energy"},
+    {"stat_consumption": "sensor.heizungsmessung_total_active_energy", "name": "Heizung"},
+    {"stat_consumption": "sensor.zaehler_ohne_leistung"},
+    {"stat_consumption": "sensor.notstrom_zaehler", "stat_rate": "sensor.back_up_load", "name": "Notstrom-Ausgang"},
+]}
+
 START = time.time()
 STATE = {eid: {"v": d[0], "lc": START - random.uniform(30, 900)} for eid, d in ENTITIES.items()}
 SUBS = set()  # (ws, sub_id, frozenset(entity_ids))
@@ -97,7 +151,7 @@ def walk(eid):
     """Neuer Wert per Zufallsbewegung innerhalb sinnvoller Grenzen."""
     v, _, _, dc, sc, rng, dec = ENTITIES[eid]
     cur = STATE[eid]["v"]
-    if dc == "enum":
+    if isinstance(v, str):
         return random.choice(rng) if random.random() < 0.03 else cur
     lo, hi, step = rng
     if sc == TI:
@@ -122,7 +176,7 @@ def hist_value(eid, ts, now, rnd):
         v = pv_curve(ts, 4000) * rnd.uniform(0.85, 1.0)
     elif eid == "sensor.pv_anlage_terrasse_gesamtleistung":
         v = pv_curve(ts, 600) * rnd.uniform(0.85, 1.0)
-    elif dc == "enum":
+    elif isinstance(base, str):
         slot = int(ts // 3600)
         return rng[0] if slot % 5 else rng[(slot // 5) % len(rng)]
     elif sc == TI:
@@ -271,6 +325,8 @@ async def websocket(request):
                 SUBS.add(mine[mid])
                 if eids:
                     tasks[mid] = asyncio.create_task(ticker(ws, mid, eids))
+            elif typ == "energy/get_prefs":
+                await ws.send_json({"id": mid, "type": "result", "success": True, "result": ENERGY_PREFS})
             elif typ == "ping":
                 await ws.send_json({"id": mid, "type": "pong"})
             elif typ == "unsubscribe_events":
